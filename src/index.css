@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+:root {
+  --ios-green: #34c759;
+  --ios-red: #ff3b30;
+  --ios-blue: #007aff;
+  --ios-bg: #f2f2f7;
+  --ios-card: #ffffff;
+  --ios-text: #1c1c1e;
+  --ios-secondary: #8e8e93;
+  --ios-separator: #e5e5ea;
+
+  --ios-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ios-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--ios-bg);
+    color: var(--ios-text);
+    font-family:
+      -apple-system,
+      BlinkMacSystemFont,
+      "SF Pro Display",
+      "SF Pro Text",
+      "Inter",
+      "Segoe UI",
+      Roboto,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--ios-bg);
+    color: var(--ios-text);
+    overflow-x: hidden;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+.ios-card {
+  background-color: var(--ios-card);
+  border-radius: 22px;
+  border: 1px solid rgba(229, 229, 234, 0.8);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.025),
+    0 8px 24px rgba(28, 28, 30, 0.045);
+}
+
+.ios-card-interactive {
+  transition:
+    transform 240ms var(--ios-spring),
+    box-shadow 240ms var(--ios-spring),
+    background-color 180ms ease;
+}
+
+.ios-card-interactive:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.035),
+    0 12px 28px rgba(28, 28, 30, 0.07);
+}
+
+.ios-card-interactive:active {
+  transform: scale(0.985);
+}
+
+.ios-inset-group {
+  background-color: var(--ios-card);
+  border-radius: 20px;
+  border: 1px solid rgba(229, 229, 234, 0.8);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.02),
+    0 6px 20px rgba(28, 28, 30, 0.035);
+  overflow: hidden;
+}
+
+.ios-glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 10px 32px rgba(28, 28, 30, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.ios-header-glass {
+  background: rgba(242, 242, 247, 0.82);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-bottom: 1px solid rgba(229, 229, 234, 0.7);
+}
+
+.ios-clay-pill {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    0 2px 8px rgba(28, 28, 30, 0.055);
+}
+
+.ios-fab-shadow {
+  box-shadow:
+    0 10px 26px rgba(0, 122, 255, 0.34),
+    0 3px 8px rgba(0, 122, 255, 0.2),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+
+.ios-tap {
+  transition:
+    transform 200ms var(--ios-spring),
+    opacity 180ms ease,
+    background-color 180ms ease;
+}
+
+.ios-tap:active {
+  transform: scale(0.965);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes iosSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes iosViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-ios-sheet {
+  animation: iosSheetSlideUp 320ms var(--ios-spring) both;
+}
+
+.animate-ios-backdrop {
+  animation: iosBackdropFade 220ms ease both;
+}
+
+.animate-ios-view {
+  animation: iosViewEnter 240ms var(--ios-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ios-card-interactive:hover,
+  .ios-card-interactive:active,
+  .ios-tap:active {
+    transform: none !important;
+  }
+}
