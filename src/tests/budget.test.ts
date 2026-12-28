@@ -10,6 +10,7 @@ import {
   updateTransaction,
 } from '../db/repository';
 import {
+  computeAllTimeSummary,
   computeCategoryBreakdown,
   computeDailyMap,
   computeMonthlySummary,
@@ -255,6 +256,16 @@ describe('Date Calculations, Monthly Summary, Calendar & Category Analytics', ()
     );
 
     const all = await testDb.transactions.toArray();
+    const allTime = computeAllTimeSummary(all);
+    expect(allTime).toEqual({
+      totalIncomePaise: 9000000,
+      totalExpensesPaise: 2000000,
+      cashBalancePaise: 7000000,
+      incomeCount: 2,
+      expenseCount: 4,
+      transactionCount: 6,
+    });
+
     const summary = computeMonthlySummary(all, '2026-12', '2026-12-20');
 
     expect(summary.totalIncomePaise).toBe(5000000);

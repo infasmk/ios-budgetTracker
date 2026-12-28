@@ -16,6 +16,7 @@ import { AnimatedMoney } from '../components/ui/animated-number';
 import { Button } from '../components/ui/button';
 import { IOSCard, IOSInsetGroup, SectionLabel } from '../components/ui/card';
 import {
+  computeAllTimeSummary,
   computeMonthlySummary,
   sortTransactionsNewestFirst,
 } from '../lib/analytics';
@@ -29,7 +30,12 @@ import {
 } from '../lib/dates';
 import { triggerHaptic } from '../lib/haptics';
 import { cn } from '../lib/utils';
-import type { AppSettings, TabId, Transaction, TransactionType } from '../types/budget';
+import type {
+  AppSettings,
+  TabId,
+  Transaction,
+  TransactionType,
+} from '../types/budget';
 
 export interface HomeViewProps {
   transactions: Transaction[];
@@ -56,6 +62,11 @@ export function HomeView({
   reminderDismissed,
   onDismissReminder,
 }: HomeViewProps) {
+  const allTime = useMemo(
+    () => computeAllTimeSummary(transactions),
+    [transactions]
+  );
+
   const summary = useMemo(
     () => computeMonthlySummary(transactions, selectedMonth),
     [transactions, selectedMonth]
@@ -80,12 +91,17 @@ export function HomeView({
     );
   const backupAgeDays = daysSinceBackup(settings.lastBackupAt);
 
-  // Activity Rings math
+  // Activity Rings math — gracefully supports irregular (6-month / yearly) income
   const budgetTargetPaise = settings.monthlyBudgetPaise;
+  const hasMonthlyIncome = summary.totalIncomePaise > 0;
+  const hasAllTimeIncome = allTime.totalIncomePaise > 0;
+
   const primaryDenominator =
     budgetTargetPaise && budgetTargetPaise > 0
       ? budgetTargetPaise
-      : summary.totalIncomePaise;
+      : hasMonthlyIncome
+        ? summary.totalIncomePaise
+        : allTime.totalIncomePaise;
 
   const expenseRatio =
     primaryDenominator > 0
@@ -94,13 +110,14 @@ export function HomeView({
         ? 1
         : 0;
 
-  const savingsRatio =
-    summary.totalIncomePaise > 0
-      ? Math.max(
-          0,
-          (summary.totalIncomePaise - summary.totalExpensesPaise) /
-            summary.totalIncomePaise
-        )
+  const savingsRatio = hasMonthlyIncome
+    ? Math.max(
+        0,
+        (summary.totalIncomePaise - summary.totalExpensesPaise) /
+          summary.totalIncomePaise
+      )
+    : hasAllTimeIncome
+      ? Math.max(0, allTime.cashBalancePaise / allTime.totalIncomePaise)
       : 0;
 
   const ringPercentLabel =
@@ -108,6 +125,7 @@ export function HomeView({
       ? `${Math.min(999, Math.round(expenseRatio * 100))}%`
       : '0%';
 
+  const shortMonth = formatShortMonthLabel(selectedMonth);
   const prev = summary.previousMonth;
   const expenseDelta = prev.expenseDeltaPaise;
   const expenseTrendIsDown = expenseDelta < 0;
@@ -170,24 +188,35 @@ export function HomeView({
         </IOSCard>
       )}
 
-      {/* Hero Apple Wallet Balance Card + 1-Tap Income / Expense Cards */}
+      {/* Hero Apple Wallet Cash Balance Card (All-Time) + 1-Tap Income / Expense Cards */}
       <IOSCard className="p-5 sm:p-6 space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="text-[13px] font-semibold text-[#8E8E93]">
-              Remaining Balance · {formatMonthLabel(selectedMonth)}
-            </span>
-            <div className="mt-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[13px] font-semibold text-[#8E8E93]">
+                Cash Balance
+              </span>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F2F2F7] text-[#636366] tracking-[0.01em]">
+                All Time
+              </span>
+            </div>
+            <div className="mt-1.5">
               <AnimatedMoney
-                paise={summary.remainingBalancePaise}
+                paise={allTime.cashBalancePaise}
                 className={cn(
                   'text-[36px] sm:text-[42px] font-bold tracking-[-0.03em] tabular-nums leading-none',
-                  summary.remainingBalancePaise < 0
+                  allTime.cashBalancePaise < 0
                     ? 'text-[#FF3B30]'
                     : 'text-[#1C1C1E]'
                 )}
               />
             </div>
+            {allTime.transactionCount > 0 && (
+              <p className="text-[12px] text-[#8E8E93] mt-1.5 tabular-nums">
+                Available across {allTime.transactionCount}{' '}
+                {allTime.transactionCount === 1 ? 'entry' : 'entries'}
+              </p>
+            )}
           </div>
 
           <span className="h-11 w-11 rounded-[14px] bg-[#F2F2F7] text-[#1C1C1E] flex items-center justify-center shrink-0 ios-clay-pill">
@@ -195,7 +224,7 @@ export function HomeView({
           </span>
         </div>
 
-        {/* Income & Expense Primary Quick Cards */}
+        {/* All-Time Income & Expense Quick Cards with Selected Month context */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
@@ -207,7 +236,10 @@ export function HomeView({
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#248A3D]">
-                <ArrowUpCircle className="h-4 w-4 text-[#34C759]" strokeWidth={2.1} />
+                <ArrowUpCircle
+                  className="h-4 w-4 text-[#34C759]"
+                  strokeWidth={2.1}
+                />
                 Total Income
               </span>
               <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-[#34C759] text-white shadow-[0_2px_8px_rgba(52,199,89,0.28)]">
@@ -216,9 +248,12 @@ export function HomeView({
             </div>
             <div className="mt-2.5">
               <AnimatedMoney
-                paise={summary.totalIncomePaise}
+                paise={allTime.totalIncomePaise}
                 className="text-[24px] sm:text-[26px] font-bold tracking-[-0.02em] tabular-nums text-[#1C1C1E]"
               />
+            </div>
+            <div className="mt-1 text-[12px] font-medium text-[#248A3D]/85 tabular-nums">
+              {shortMonth}: {formatPaise(summary.totalIncomePaise)}
             </div>
           </button>
 
@@ -232,7 +267,10 @@ export function HomeView({
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#D70015]">
-                <ArrowDownCircle className="h-4 w-4 text-[#FF3B30]" strokeWidth={2.1} />
+                <ArrowDownCircle
+                  className="h-4 w-4 text-[#FF3B30]"
+                  strokeWidth={2.1}
+                />
                 Total Expenses
               </span>
               <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FF3B30] text-white shadow-[0_2px_8px_rgba(255,59,48,0.26)]">
@@ -241,15 +279,18 @@ export function HomeView({
             </div>
             <div className="mt-2.5">
               <AnimatedMoney
-                paise={summary.totalExpensesPaise}
+                paise={allTime.totalExpensesPaise}
                 className="text-[24px] sm:text-[26px] font-bold tracking-[-0.02em] tabular-nums text-[#1C1C1E]"
               />
+            </div>
+            <div className="mt-1 text-[12px] font-medium text-[#D70015]/85 tabular-nums">
+              {shortMonth}: {formatPaise(summary.totalExpensesPaise)}
             </div>
           </button>
         </div>
       </IOSCard>
 
-      {/* Monthly Tracker Section (Apple Health / Fitness Rings + Insights) */}
+      {/* Monthly Tracker Section (Selected Month Rings + Insights) */}
       <div>
         <SectionLabel
           right={
@@ -263,7 +304,7 @@ export function HomeView({
             </button>
           }
         >
-          Monthly Tracker
+          Monthly Tracker · {formatMonthLabel(selectedMonth)}
         </SectionLabel>
 
         <div className="space-y-3">
@@ -290,9 +331,11 @@ export function HomeView({
                   <p className="text-[13px] text-[#8E8E93] mt-0.5">
                     {budgetTargetPaise
                       ? `Target ${formatPaise(budgetTargetPaise)}`
-                      : summary.totalIncomePaise > 0
-                        ? `${Math.round(savingsRatio * 100)}% retained`
-                        : 'Add income to track ratio'}
+                      : hasMonthlyIncome
+                        ? `${Math.round(savingsRatio * 100)}% retained this month`
+                        : hasAllTimeIncome
+                          ? `${Math.round(savingsRatio * 100)}% total cash left`
+                          : 'Add income to track ratio'}
                   </p>
                 </div>
               </div>
@@ -301,7 +344,7 @@ export function HomeView({
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#8E8E93]">
                     <span className="h-2 w-2 rounded-full bg-[#34C759]" />
-                    Income
+                    Month In
                   </span>
                   <div className="text-[15px] sm:text-[17px] font-bold tabular-nums text-[#1C1C1E] mt-0.5">
                     {formatPaise(summary.totalIncomePaise, { compact: true })}
@@ -319,7 +362,7 @@ export function HomeView({
                             : '#FF3B30',
                       }}
                     />
-                    Spent
+                    Month Spent
                   </span>
                   <div className="text-[15px] sm:text-[17px] font-bold tabular-nums text-[#1C1C1E] mt-0.5">
                     {formatPaise(summary.totalExpensesPaise, { compact: true })}
@@ -328,18 +371,21 @@ export function HomeView({
 
                 <div>
                   <span className="text-[12px] font-medium text-[#8E8E93] block">
-                    Remaining
+                    Month Net
                   </span>
                   <div
                     className={cn(
                       'text-[15px] sm:text-[17px] font-bold tabular-nums mt-0.5',
                       summary.remainingBalancePaise < 0
                         ? 'text-[#FF3B30]'
-                        : 'text-[#34C759]'
+                        : summary.remainingBalancePaise > 0
+                          ? 'text-[#34C759]'
+                          : 'text-[#1C1C1E]'
                     )}
                   >
                     {formatPaise(summary.remainingBalancePaise, {
                       compact: true,
+                      showSign: summary.remainingBalancePaise !== 0,
                     })}
                   </div>
                 </div>
@@ -389,7 +435,8 @@ export function HomeView({
 
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[20px] font-bold tracking-tight tabular-nums text-[#1C1C1E]">
-                  {prev.totalExpensesPaise === 0 && summary.totalExpensesPaise === 0
+                  {prev.totalExpensesPaise === 0 &&
+                  summary.totalExpensesPaise === 0
                     ? '—'
                     : formatPaise(expenseDelta, { showSign: true })}
                 </span>
@@ -429,7 +476,7 @@ export function HomeView({
       <div>
         <SectionLabel
           right={
-            recentMonthTransactions.length > 0 ? (
+            transactions.length > 0 ? (
               <button
                 type="button"
                 onClick={() => onNavigateTab('transactions')}
@@ -441,7 +488,7 @@ export function HomeView({
             ) : undefined
           }
         >
-          Recent Activity
+          Recent Activity · {shortMonth}
         </SectionLabel>
 
         {recentMonthTransactions.length > 0 ? (

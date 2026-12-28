@@ -9,6 +9,15 @@ import {
   getTodayDateString,
 } from './dates';
 
+export interface AllTimeSummary {
+  totalIncomePaise: number;
+  totalExpensesPaise: number;
+  cashBalancePaise: number;
+  incomeCount: number;
+  expenseCount: number;
+  transactionCount: number;
+}
+
 export interface MonthlySummary {
   monthKey: string;
   totalIncomePaise: number;
@@ -94,6 +103,34 @@ export function sortTransactionsNewestFirst(
     }
     return b.createdAt.localeCompare(a.createdAt);
   });
+}
+
+export function computeAllTimeSummary(
+  transactions: Transaction[]
+): AllTimeSummary {
+  let totalIncomePaise = 0;
+  let totalExpensesPaise = 0;
+  let incomeCount = 0;
+  let expenseCount = 0;
+
+  for (const tx of transactions) {
+    if (tx.type === 'income') {
+      totalIncomePaise += tx.amountPaise;
+      incomeCount += 1;
+    } else {
+      totalExpensesPaise += tx.amountPaise;
+      expenseCount += 1;
+    }
+  }
+
+  return {
+    totalIncomePaise,
+    totalExpensesPaise,
+    cashBalancePaise: totalIncomePaise - totalExpensesPaise,
+    incomeCount,
+    expenseCount,
+    transactionCount: transactions.length,
+  };
 }
 
 export function computeMonthlySummary(

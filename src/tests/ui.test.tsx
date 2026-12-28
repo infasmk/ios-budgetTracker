@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import App from '../App';
 import { QuickEntrySheet } from '../components/QuickEntrySheet';
 import { db } from '../db/database';
-import { clearAllData } from '../db/repository';
+import { clearAllData, createTransaction } from '../db/repository';
 
 describe('QuickEntrySheet Flow', () => {
   it('hides categories for Income and reveals custom field when Other is chosen for Expense', async () => {
@@ -152,6 +152,68 @@ describe('Full App CRUD, Navigation, Edit, Delete & Undo', () => {
       expect(screen.getByText('Transaction restored')).toBeInTheDocument();
       const all = await db.transactions.toArray();
       expect(all).toHaveLength(2);
+    });
+  });
+
+  it('keeps all-time Cash Balance, Income, and Expenses visible across month switches for irregular 6-month/yearly income', async () => {
+    await clearAllData(db);
+
+    // Income arrived 6 months earlier (June 2026), expense in current month (Dec 2026)
+    await createTransaction(
+      {
+        type: 'income',
+        amountPaise: 10000000, // ₹1,00,000
+        description: 'Half-Yearly Bonus',
+        date: '2026-06-15',
+      },
+      db
+    );
+    await createTransaction(
+      {
+        type: 'expense',
+        amountPaise: 800000, // ₹8,000
+        category: 'Food',
+        description: 'Groceries',
+        date: '2026-12-10',
+      },
+      db
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      // Hero Cash Balance shows all-time balance ₹92,000 even in Dec 2026
+      expect(screen.getByText('Cash Balance')).toBeInTheDocument();
+      expect(screen.getByText('₹92,000')).toBeInTheDocument();
+      expect(
+        within(
+          screen.getByRole('button', { name: /total income/i })
+        ).getByText('₹1,00,000')
+      ).toBeInTheDocument();
+      expect(
+        within(
+          screen.getByRole('button', { name: /total expenses/i })
+        ).getByText('₹8,000')
+      ).toBeInTheDocument();
+    });
+
+    // Switch to Next Month (January 2027) with zero entries in that month
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Monthly Tracker · January 2027/i)
+      ).toBeInTheDocument();
+      // All-Time Cash Balance, Income & Expenses remain visible!
+      expect(screen.getByText('₹92,000')).toBeInTheDocument();
+      const incomeCard = screen.getByRole('button', { name: /total income/i });
+      const expenseCard = screen.getByRole('button', {
+        name: /total expenses/i,
+      });
+      expect(within(incomeCard).getByText('₹1,00,000')).toBeInTheDocument();
+      expect(within(incomeCard).getByText('Jan 2027: ₹0')).toBeInTheDocument();
+      expect(within(expenseCard).getByText('₹8,000')).toBeInTheDocument();
+      expect(within(expenseCard).getByText('Jan 2027: ₹0')).toBeInTheDocument();
     });
   });
 });
